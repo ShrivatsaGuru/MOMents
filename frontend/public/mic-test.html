@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Microphone Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        button {
+            background: #4CAF50;
+            color: white;
+            padding: 15px 30px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px 5px;
+        }
+        button:hover {
+            background: #45a049;
+        }
+        .stop {
+            background: #f44336;
+        }
+        .stop:hover {
+            background: #da190b;
+        }
+        #result {
+            margin-top: 20px;
+            padding: 15px;
+            background: #e8f5e9;
+            border-radius: 5px;
+            white-space: pre-wrap;
+            font-family: monospace;
+        }
+        .error {
+            background: #ffebee !important;
+            color: #c62828;
+        }
+        .info {
+            background: #e3f2fd;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 5px;
+            border-left: 4px solid #2196F3;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎤 Microphone Test Page</h1>
+        <p>This page will help you test if your microphone is working properly.</p>
+
+        <div class="info">
+            <strong>Browser:</strong> <span id="browser"></span><br>
+            <strong>Current URL:</strong> <span id="url"></span><br>
+            <strong>Secure Context:</strong> <span id="secure"></span>
+        </div>
+
+        <button onclick="listDevices()">1. List Audio Devices</button>
+        <button onclick="testMicrophone()">2. Test Microphone</button>
+        <button class="stop" onclick="stopMicrophone()">Stop</button>
+
+        <div id="result"></div>
+    </div>
+
+    <script>
+        let stream = null;
+
+        // Display browser info
+        document.getElementById('browser').textContent = navigator.userAgent;
+        document.getElementById('url').textContent = window.location.href;
+        document.getElementById('secure').textContent = window.isSecureContext ? 'YES ✅' : 'NO ❌';
+
+        async function listDevices() {
+            const result = document.getElementById('result');
+            result.className = '';
+            result.textContent = 'Checking for audio devices...\n\n';
+
+            try {
+                const devices = await navigator.mediaDevices.enumerateDevices();
+                const audioInputs = devices.filter(d => d.kind === 'audioinput');
+
+                result.textContent += `Found ${audioInputs.length} audio input device(s):\n\n`;
+
+                audioInputs.forEach((device, index) => {
+                    result.textContent += `${index + 1}. ${device.label || 'Unnamed Device'}\n`;
+                    result.textContent += `   Device ID: ${device.deviceId}\n`;
+                    result.textContent += `   Group ID: ${device.groupId}\n\n`;
+                });
+
+                if (audioInputs.length === 0) {
+                    result.className = 'error';
+                    result.textContent += '\n❌ NO MICROPHONES FOUND!\n\n';
+                    result.textContent += 'TROUBLESHOOTING:\n';
+                    result.textContent += '1. Check if your microphone is plugged in\n';
+                    result.textContent += '2. Check Windows Sound Settings (Recording tab)\n';
+                    result.textContent += '3. Make sure the microphone is enabled\n';
+                    result.textContent += '4. Try a different USB port\n';
+                    result.textContent += '5. Restart your browser\n';
+                } else {
+                    result.textContent += '\n✅ Microphones detected! Now click "Test Microphone" to check permissions.\n';
+                }
+            } catch (error) {
+                result.className = 'error';
+                result.textContent = `Error listing devices: ${error.message}\n\n`;
+                result.textContent += `Error name: ${error.name}\n`;
+            }
+        }
+
+        async function testMicrophone() {
+            const result = document.getElementById('result');
+            result.className = '';
+            result.textContent = 'Requesting microphone access...\n\n';
+
+            try {
+                // Request microphone access
+                stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+
+                result.textContent += '✅ MICROPHONE ACCESS GRANTED!\n\n';
+                result.textContent += 'Stream details:\n';
+                result.textContent += `Active: ${stream.active}\n`;
+                result.textContent += `ID: ${stream.id}\n\n`;
+
+                const audioTracks = stream.getAudioTracks();
+                result.textContent += `Audio tracks: ${audioTracks.length}\n\n`;
+
+                audioTracks.forEach((track, index) => {
+                    result.textContent += `Track ${index + 1}:\n`;
+                    result.textContent += `  Label: ${track.label}\n`;
+                    result.textContent += `  Enabled: ${track.enabled}\n`;
+                    result.textContent += `  Muted: ${track.muted}\n`;
+                    result.textContent += `  Ready State: ${track.readyState}\n\n`;
+
+                    const settings = track.getSettings();
+                    result.textContent += `  Settings:\n`;
+                    result.textContent += `    Sample Rate: ${settings.sampleRate} Hz\n`;
+                    result.textContent += `    Channel Count: ${settings.channelCount}\n`;
+                    result.textContent += `    Echo Cancellation: ${settings.echoCancellation}\n`;
+                    result.textContent += `    Noise Suppression: ${settings.noiseSuppression}\n\n`;
+                });
+
+                result.textContent += '✅ YOUR MICROPHONE IS WORKING!\n';
+                result.textContent += 'If this test works but MOMents doesn\'t, please share this info with support.\n';
+
+            } catch (error) {
+                result.className = 'error';
+                result.textContent = `❌ MICROPHONE ACCESS FAILED\n\n`;
+                result.textContent += `Error: ${error.message}\n`;
+                result.textContent += `Error Name: ${error.name}\n\n`;
+
+                if (error.name === 'NotAllowedError') {
+                    result.textContent += 'REASON: Permission Denied\n\n';
+                    result.textContent += 'FIX:\n';
+                    result.textContent += '1. Click the lock icon in the address bar\n';
+                    result.textContent += '2. Set Microphone to "Allow"\n';
+                    result.textContent += '3. Refresh this page\n';
+                    result.textContent += '4. Click "Test Microphone" again\n';
+                } else if (error.name === 'NotFoundError') {
+                    result.textContent += 'REASON: No Microphone Found\n\n';
+                    result.textContent += 'FIX:\n';
+                    result.textContent += '1. Connect your microphone\n';
+                    result.textContent += '2. Check Windows Sound Settings\n';
+                    result.textContent += '3. Make sure it\'s enabled\n';
+                    result.textContent += '4. Refresh this page\n';
+                } else if (error.name === 'NotReadableError') {
+                    result.textContent += 'REASON: Microphone In Use\n\n';
+                    result.textContent += 'FIX:\n';
+                    result.textContent += '1. Close Zoom, Teams, Skype, Discord\n';
+                    result.textContent += '2. Close other browser tabs using mic\n';
+                    result.textContent += '3. Restart your browser\n';
+                }
+            }
+        }
+
+        function stopMicrophone() {
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+                stream = null;
+                document.getElementById('result').textContent = 'Microphone stopped.';
+            }
+        }
+    </script>
+</body>
+</html>
